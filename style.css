@@ -1,4 +1,4 @@
-:root {
+﻿:root {
   --c-bg: #f3f5f8;
   --c-card: #ffffff;
   --c-ink: #1b2430;
@@ -73,3 +73,4 @@ th { background: var(--c-bg); }
 .grid input[type=time] { padding-inline: 2px; }
 .grid input[type=time]:invalid, .grid input[type=time]:placeholder-shown { color: transparent; }
 .grid input[type=time]:focus { color: var(--c-ink); }
+

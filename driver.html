@@ -54,7 +54,7 @@
         <div class="line" style="margin-top:12px"><b>מונה סיום</b><input id="odoEnd" type="number" inputmode="numeric"></div>
         <p class="msg err" id="odoMsg"></p>
       </div>
-      <p class="msg muted">💡 רכב אחר או שבוע אחר? משנים את מס' המכונית או את השבוע, ונפתח כרטיס חדש. הכרטיסים הקודמים שמורים.</p>
+      <p class="msg muted">💡 החלפת רכב באמצע היום? בוחרים את הרכב השני ברשימה וממשיכים למלא. כל רכב מקבל כרטיס משלו (✓ = יש בו נסיעות השבוע), והשעות של כל הרכבים מתחברות לבד בדו"ח השעות.</p>
     </section>
 
     <!-- ===== monthly hours report ===== -->
@@ -88,6 +88,7 @@
   </div>
 </main>
 
+<script src="vehicles.js"></script>
 <script src="calc.js"></script>
 <script>
 const KEY = 'hananya-driver-v2';
@@ -100,6 +101,17 @@ const dm = iso => iso.slice(8, 10) + '/' + iso.slice(5, 7);
 const DAYS = ['א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ש'];
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
+// fleet list (vehicles.js): pick the vehicle like the date and time, so a typo can't split one vehicle into two cards.
+// Vehicles already used this week get a ✓. Empty list = free typing, as before.
+if (VEHICLES.length) { const sel = document.createElement('select'); sel.id = 'vehicle'; $('vehicle').replaceWith(sel); }
+function drawVehicles(ws) {
+  const sel = $('vehicle'); if (sel.tagName !== 'SELECT') return;
+  const cur = sel.value || db.lastVehicle;
+  const used = new Set(Object.values(db.cards).filter(c => c.week === ws && c.rows.length).map(c => c.vehicle));
+  const list = [...new Set([...VEHICLES, ...used])];
+  sel.innerHTML = '<option value="">בחר רכב</option>' + list.map(v => `<option value="${esc(v)}">${esc(v)}${used.has(v) ? ' ✓' : ''}</option>`).join('');
+  sel.value = list.includes(cur) ? cur : '';
+}
 // ---------- weekly card ----------
 const LINES = 12;
 const cardKey = () => ($('vehicle').value.trim() || '?') + '|' + Calc.weekStart($('week').value);
@@ -111,6 +123,7 @@ function card(create) {
 function drawCard() {
   const ws = Calc.weekStart($('week').value);
   $('weekTxt').textContent = `${dm(ws)} עד ${dm(Calc.addDays(ws, 6))}`;
+  drawVehicles(ws);
   const c = card(false) || { odoStart: '', odoEnd: '', fuel: '', rows: [] };
   $('odoStart').value = c.odoStart; $('odoEnd').value = c.odoEnd; $('fuel').value = c.fuel;
   const opts = '<option value=""></option>' + [0, 1, 2, 3, 4, 5, 6].map(i => { const d = Calc.addDays(ws, i); return `<option value="${d}">${DAYS[i]}' ${dm(d)}</option>`; }).join('');
@@ -153,7 +166,7 @@ function drawCard() {
 }
 // first typing on an empty line creates a row (at the end, so rows stay in order)
 function rowFor(tr) {
-  if (!$('vehicle').value.trim()) { alert('קודם ממלאים מס\' מכונית'); $('vehicle').focus(); return null; }
+  if (!$('vehicle').value.trim()) { alert('קודם בוחרים מס\' מכונית'); $('vehicle').focus(); return null; }
   const c = card(true), last = c.rows[c.rows.length - 1], t = today();
   const r = { date: tr.querySelector('select').value || (last ? last.date : (Calc.weekStart(t) === c.week ? t : c.week)), dep: '', route: '', end: '' };
   c.rows.push(r); tr.dataset.r = c.rows.length - 1;
