@@ -27,6 +27,34 @@ const Calc = (() => {
     return { blocks, rest, total };
   }
 
-  return { GAP, toMin, fmt, valid, dayHours };
+  // sum of the 3 start/end pairs on the hours form: p = [s1,e1,s2,e2,s3,e3]
+  function sumPairs(p) {
+    let t = 0;
+    for (let i = 0; i < 6; i += 2) if (valid(p[i]) && valid(p[i + 1])) {
+      let d = toMin(p[i + 1]) - toMin(p[i]); if (d < 0) d += 1440; t += d;
+    }
+    return t;
+  }
+
+  // one row of the hours report: manual override from the driver wins, else computed from the work card rows of that date
+  function hoursRow(cards, hours, date) {
+    const o = hours && hours[date];
+    if (o) return { p: o.p.slice(0, 6), rest: o.rest || '', total: sumPairs(o.p), manual: true };
+    const rows = Object.values(cards || {}).flatMap(c => c.rows).filter(r => r.date === date);
+    const h = dayHours(rows);
+    const p = [0, 1, 2].flatMap(k => h.blocks[k] ? [fmt(h.blocks[k].s % 1440), fmt(h.blocks[k].e % 1440)] : ['', '']);
+    return { p, rest: h.total && h.rest ? fmt(h.rest) : '', total: h.total, manual: false };
+  }
+
+  // Sunday of the week (paper card is weekly)
+  function weekStart(iso) {
+    const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() - d.getDay());
+    return d.toISOString().slice(0, 10);
+  }
+  function addDays(iso, n) { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); }
+  // does the week starting at ws touch month m ('YYYY-MM')?
+  const weekInMonth = (ws, m) => ws.slice(0, 7) === m || addDays(ws, 6).slice(0, 7) === m;
+
+  return { GAP, toMin, fmt, valid, dayHours, sumPairs, hoursRow, weekStart, addDays, weekInMonth };
 })();
 if (typeof module !== 'undefined') module.exports = Calc;

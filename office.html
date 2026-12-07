@@ -11,26 +11,29 @@
   #drop.over { background: #e8f0fb; }
   .bar { display: flex; gap: var(--gap); flex-wrap: wrap; align-items: end; }
   .bar > * { width: auto; }
-  .tabs button.on { background: var(--c-ink); color: #fff; }
-  .sheet { background: #fff; border: 1px solid var(--c-line); padding: 18px; margin-bottom: var(--gap); }
-  .sheet h3 { margin: 0 0 6px; }
-  .meta { display: flex; gap: 24px; flex-wrap: wrap; margin-bottom: 10px; }
-  .sheet td.r { text-align: right; }
-  .sheet tfoot td { font-weight: 700; background: var(--c-bg); }
-  .sign { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 18px; }
-  .sign div { border-top: 1px solid var(--c-ink); padding-top: 4px; font-size: .85em; }
+  .bar .tabs { margin: 0; }
   td.link { color: var(--c-accent); cursor: pointer; text-decoration: underline; }
+  .paper { break-after: page; }
+  .paper .grid td { padding: 4px; height: 30px; text-align: center; }
+  .paper .grid td.r { text-align: right; }
+  .co { text-align: left; }
+  .co b { font-size: 1.2em; }
+  .sigrow { display: grid; grid-template-columns: repeat(3, 1fr); border: 1.5px solid var(--c-ink); border-top: 0; }
+  .sigrow div { padding: 6px; min-height: 56px; border-left: 1.5px solid var(--c-ink); font-weight: 700; }
+  .sigrow div:last-child { border-left: 0; }
+  .sigrow span { font-family: "Segoe Script", cursive; color: var(--c-accent); font-weight: 400; }
+  .grid tr.manual td { background: #fff8e1; }
   @media print {
     header, .no-print { display: none !important; }
     body { background: #fff; font-size: 12px; }
     main { padding: 0; max-width: none; }
-    .sheet { border: 0; padding: 0; break-after: page; }
-    th, td { padding: 3px; }
+    .paper { margin: 0; }
+    .grid tr.manual td { background: none; }
   }
 </style>
 </head>
 <body>
-<header><div><h1>הסעות פרץ חנניה</h1><small>סיכום חודשי: שעות נהגים וכרטיסי רכב</small></div></header>
+<header><div><h1>הסעות פרץ חנניה</h1><small>סיכום חודשי: דו"ח שעות לנהג וכרטיסי עבודה לרכב</small></div></header>
 <main>
   <section class="no-print">
     <div id="drop" class="card" tabindex="0" role="button">
@@ -42,7 +45,7 @@
 
     <div class="card bar">
       <div><label for="month">חודש</label><select id="month"></select></div>
-      <div class="tabs"><button id="tDrivers" type="button">שעות לנהג</button> <button id="tVehicles" type="button">כרטיס עבודה לרכב</button></div>
+      <div class="tabs"><button id="tDrivers" type="button">דו"ח שעות לנהג</button><button id="tVehicles" type="button">כרטיס עבודה שבועי</button></div>
       <button id="printAll" type="button">🖨 הדפס הכל</button>
       <button id="csv" type="button">⬇ ייצוא לאקסל</button>
       <button id="clear" type="button" class="danger">מחק את כל הנתונים</button>
@@ -54,14 +57,16 @@
 
 <script src="calc.js"></script>
 <script>
-const KEY = 'hananya-office-v1';
+const KEY = 'hananya-office-v2';
 const $ = id => document.getElementById(id);
-let store = JSON.parse(localStorage.getItem(KEY) || '{}'); // {driver: {date: day}}
+let store = JSON.parse(localStorage.getItem(KEY) || '{}'); // {driver: {cards:{key:card}, hours:{date:{p,rest}}, signed:{month:date}}}
 let tab = 'drivers';
 const save = () => localStorage.setItem(KEY, JSON.stringify(store));
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const dm = iso => iso.slice(8, 10) + '/' + iso.slice(5, 7);
-const monthName = m => new Date(m + '-01').toLocaleDateString('he-IL', { month: 'long', year: 'numeric' });
+const dmy = iso => iso ? dm(iso) + '/' + iso.slice(0, 4) : '';
+const monthName = m => new Date(m + '-01T12:00').toLocaleDateString('he-IL', { month: 'long', year: 'numeric' });
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
 // ---------- import ----------
 async function importFiles(list) {
@@ -69,11 +74,14 @@ async function importFiles(list) {
   for (const f of list) {
     try {
       const data = JSON.parse(await f.text());
-      if (data.app !== 'hananya-driver' || !data.driver || !Array.isArray(data.days) || !/^\d{4}-\d{2}$/.test(data.month)) throw 0;
-      const s = store[data.driver] ||= {};
-      // driver always sends the whole month: replace it so deleted days disappear too
-      for (const d of Object.keys(s)) if (d.startsWith(data.month)) delete s[d];
-      for (const d of data.days) if (/^\d{4}-\d{2}-\d{2}$/.test(d.date) && Array.isArray(d.trips)) s[d.date] = d;
+      if (data.app !== 'hananya-driver' || data.v !== 2 || !data.driver || !Array.isArray(data.cards) || !/^\d{4}-\d{2}$/.test(data.month)) throw 0;
+      const m = data.month, s = store[data.driver] ||= { cards: {}, hours: {}, signed: {} };
+      // the driver always sends the whole month: replace it so deleted rows disappear too
+      for (const [k, c] of Object.entries(s.cards)) if (Calc.weekInMonth(c.week, m)) delete s.cards[k];
+      for (const d of Object.keys(s.hours)) if (d.startsWith(m)) delete s.hours[d];
+      for (const c of data.cards) if (ISO.test(c.week) && Array.isArray(c.rows)) s.cards[c.vehicle + '|' + c.week] = c;
+      for (const [d, h] of Object.entries(data.hours || {})) if (ISO.test(d) && Array.isArray(h.p)) s.hours[d] = h;
+      if (data.signed) s.signed[m] = data.signed;
       ok++;
     } catch { bad.push(f.name); }
   }
@@ -90,68 +98,64 @@ drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
 drop.ondragleave = () => drop.classList.remove('over');
 drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); importFiles(e.dataTransfer.files); };
 
-// ---------- data for month ----------
-function monthDays(m) {
+// ---------- data ----------
+const daysIn = m => new Date(+m.slice(0, 4), +m.slice(5, 7), 0).getDate();
+function driverMonth(name, m) {
+  const s = store[name], rows = [];
+  for (let i = 1; i <= daysIn(m); i++) { const date = `${m}-${String(i).padStart(2, '0')}`; rows.push({ i, date, ...Calc.hoursRow(s.cards, s.hours, date) }); }
+  return rows;
+}
+// each driver fills his own weekly card (like the paper), so one card = driver + vehicle + week
+function vehicleCards(m) {
   const out = [];
-  for (const [driver, days] of Object.entries(store))
-    for (const d of Object.values(days)) if (d.date.startsWith(m)) out.push({ ...d, driver });
-  return out.sort((a, b) => a.date.localeCompare(b.date));
+  for (const [driver, s] of Object.entries(store)) for (const c of Object.values(s.cards)) {
+    if (!Calc.weekInMonth(c.week, m) || !c.rows.length) continue;
+    const a = +c.odoStart || null, b = +c.odoEnd || null;
+    out.push({ driver, vehicle: c.vehicle, week: c.week, fuel: c.fuel || '', odoStart: a, odoEnd: b, km: a !== null && b !== null ? b - a : null,
+      rows: c.rows.map(r => ({ ...r, driver })).sort((x, y) => x.date.localeCompare(y.date) || (x.dep || '').localeCompare(y.dep || '')) });
+  }
+  return out.sort((x, y) => x.driver.localeCompare(y.driver) || x.week.localeCompare(y.week) || x.vehicle.localeCompare(y.vehicle));
 }
-function byDriver(m) {
-  const g = {};
-  for (const d of monthDays(m)) (g[d.driver] ||= []).push(d);
-  return g;
-}
-function byVehicle(m) {
-  const g = {};
-  for (const d of monthDays(m)) (g[(d.vehicle || 'ללא מספר').trim()] ||= []).push(d);
-  return g;
-}
-const odoRange = days => {
-  const s = days.map(d => +d.odoStart).filter(Boolean), e = days.map(d => +d.odoEnd).filter(Boolean);
-  const a = s.length ? Math.min(...s) : null, b = e.length ? Math.max(...e) : null;
-  return { a, b, km: a !== null && b !== null ? b - a : null };
-};
 
 function fillMonths() {
   const ms = new Set();
-  for (const days of Object.values(store)) for (const d of Object.keys(days)) ms.add(d.slice(0, 7));
-  const cur = $('month').value;
-  const list = [...ms].sort().reverse();
+  for (const s of Object.values(store)) for (const c of Object.values(s.cards)) for (const r of c.rows) ms.add(r.date.slice(0, 7));
+  const cur = $('month').value, list = [...ms].sort().reverse();
   $('month').innerHTML = list.map(m => `<option value="${m}">${monthName(m)}</option>`).join('') || '<option value="">אין נתונים עדיין</option>';
   if (list.includes(cur)) $('month').value = cur;
 }
 
-// ---------- sheets ----------
-function driverSheet(name, days, m) {
-  const map = Object.fromEntries(days.map(d => [d.date, d]));
-  const n = new Date(+m.slice(0, 4), +m.slice(5, 7), 0).getDate();
-  let rows = '', tot = 0, rest = 0, worked = 0;
-  for (let i = 1; i <= n; i++) {
-    const date = `${m}-${String(i).padStart(2, '0')}`, d = map[date];
-    const h = d ? Calc.dayHours(d.trips) : null;
-    const cells = [0, 1, 2].map(k => h && h.blocks[k] ? `<td>${Calc.fmt(h.blocks[k].s % 1440)}</td><td>${Calc.fmt(h.blocks[k].e % 1440)}</td>` : '<td></td><td></td>').join('');
-    if (h && h.total) { tot += h.total; rest += h.rest; worked++; }
-    rows += `<tr><td>${i}</td><td>${h && h.total ? dm(date) : ''}</td>${cells}<td>${h && h.rest ? Calc.fmt(h.rest) : ''}</td><td>${h && h.total ? Calc.fmt(h.total) : ''}</td></tr>`;
-  }
-  return `<div class="sheet"><h3>דו"ח שעות לנהג</h3>
-    <div class="meta"><span>שם: <b>${esc(name)}</b></span><span>חודש+שנה: <b>${monthName(m)}</b></span><span>ימי עבודה: <b>${worked}</b></span></div>
-    <table><thead><tr><th></th><th>תאריך</th><th>התחלה</th><th>סיום</th><th>התחלה</th><th>סיום</th><th>התחלה</th><th>סיום</th><th>מנוחה</th><th>סה"כ</th></tr></thead>
-    <tbody>${rows}</tbody><tfoot><tr><td colspan="8">סה"כ חודשי</td><td>${Calc.fmt(rest)}</td><td>${Calc.fmt(tot)}</td></tr></tfoot></table>
-    <div class="sign"><div>תאריך חתימה</div><div>חתימת נהג</div><div>חתימת חברה</div></div></div>`;
+// ---------- paper sheets ----------
+function driverSheet(name, m) {
+  const rows = driverMonth(name, m), tot = rows.reduce((a, r) => a + r.total, 0), signed = store[name].signed[m];
+  return `<div class="paper"><table class="grid">
+    <thead><tr><th colspan="4" style="text-align:right">דו"ח שעות לנהג</th><th colspan="3" style="text-align:right">שם: ${esc(name)}</th><th colspan="3" style="text-align:right">חודש+שנה: ${monthName(m)}</th></tr>
+    <tr><th></th><th>תאריך</th><th>התחלה</th><th>סיום</th><th>התחלה</th><th>סיום</th><th>התחלה</th><th>סיום</th><th>מנוחה</th><th>סה"כ</th></tr></thead>
+    <tbody>${rows.map(r => `<tr class="${r.manual ? 'manual' : ''}"><td><b>${r.i}</b></td><td>${r.total ? dm(r.date) : ''}</td>${r.p.map(v => `<td>${v}</td>`).join('')}<td>${r.rest}</td><td>${r.total ? Calc.fmt(r.total) : ''}</td></tr>`).join('')}</tbody>
+    <tfoot><tr><td colspan="9" style="text-align:right">סה"כ חודשי</td><td>${Calc.fmt(tot)}</td></tr></tfoot></table>
+    <div class="sigrow"><div>תאריך חתימה: <span>${dmy(signed)}</span></div><div>חתימת נהג: <span>${signed ? esc(name) : ''}</span></div><div>חתימת חברה:</div></div></div>`;
 }
 
-function vehicleSheet(v, days, m) {
-  const o = odoRange(days);
-  const trips = days.flatMap(d => d.trips.map(t => ({ ...t, date: d.date, driver: d.driver })))
-    .sort((a, b) => a.date.localeCompare(b.date) || (a.dep || '').localeCompare(b.dep || ''));
-  const notes = days.filter(d => (d.fuel || '').trim());
-  return `<div class="sheet"><h3>כרטיס עבודה לרכב מס' ${esc(v)}</h3>
-    <div class="meta"><span>חודש: <b>${monthName(m)}</b></span><span>מונה התחלה: <b>${o.a ?? '-'}</b></span><span>מונה סיום: <b>${o.b ?? '-'}</b></span><span>ק"מ בחודש: <b>${o.km ?? '-'}</b></span><span>נסיעות: <b>${trips.length}</b></span></div>
-    <table><thead><tr><th>תאריך</th><th>שעת יציאה</th><th>מסלול נסיעה</th><th>שעת סיום</th><th>נהג</th></tr></thead><tbody>
-    ${trips.map(t => `<tr><td>${dm(t.date)}</td><td>${esc(t.dep)}</td><td class="r">${esc(t.route)}</td><td>${esc(t.end)}</td><td>${esc(t.driver)}</td></tr>`).join('')}
-    </tbody></table>
-    ${notes.length ? `<h4>תדלוק / תיקונים</h4><table><tbody>${notes.map(d => `<tr><td>${dm(d.date)}</td><td>${esc(d.driver)}</td><td class="r">${esc(d.fuel)}</td></tr>`).join('')}</tbody></table>` : ''}</div>`;
+// like the paper: 12 lines per card, more rows go to continuation cards (empty lines kept for a paper look)
+function vehicleSheet(v) {
+  const pages = [];
+  for (let i = 0; i < Math.max(v.rows.length, 1); i += 12) pages.push(v.rows.slice(i, i + 12));
+  return pages.map((rows, p) => vehiclePage({ ...v, rows }, p, pages.length)).join('');
+}
+function vehiclePage(v, p, n) {
+  const blanks = '<tr><td></td><td></td><td></td><td></td><td></td></tr>'.repeat(12 - v.rows.length);
+  return `<div class="paper">${n > 1 ? `<p class="muted" style="margin:0 0 4px">כרטיס ${p + 1} מתוך ${n}</p>` : ''}
+    <div class="ph">
+      <div class="box" style="max-width:320px"><b>תידלוק/תיקונים</b><div style="padding:6px;min-height:60px">${esc(v.fuel)}</div></div>
+      <div><h2>כרטיס עבודה שבועי למכונית מס. <u>${esc(v.vehicle)}</u></h2>
+        <div class="line"><b>חודש</b> ${monthName(v.week.slice(0, 7) === Calc.addDays(v.week, 6).slice(0, 7) ? v.week.slice(0, 7) : Calc.addDays(v.week, 6).slice(0, 7))} <span class="muted">(שבוע ${dm(v.week)} עד ${dm(Calc.addDays(v.week, 6))})</span></div>
+        <div class="line"><b>מונה התחלה</b> <u>${v.odoStart ?? ''}</u></div></div>
+      <div class="co"><b>הסעות פרץ חנניה</b><br>טל. 04-6523419<br>ד.נ.תענך מיקוד 19215</div>
+    </div>
+    <table class="grid"><thead><tr><th>תאריך</th><th>שעת יציאה</th><th>מסלול נסיעה</th><th>שעת סיום</th><th>נהג</th></tr></thead><tbody>
+    ${v.rows.map(r => `<tr><td>${dm(r.date)}</td><td>${esc(r.dep)}</td><td class="r">${esc(r.route)}</td><td>${esc(r.end)}</td><td style="font-family:'Segoe Script',cursive;color:var(--c-accent)">${esc(r.driver)}</td></tr>`).join('')}
+    ${blanks}</tbody></table>
+    <div class="line" style="margin-top:10px"><b>מונה סיום</b> <u>${v.odoEnd ?? ''}</u> ${v.km !== null ? `<span class="muted">(${v.km} ק"מ)</span>` : ''}</div></div>`;
 }
 
 // ---------- screen ----------
@@ -161,22 +165,22 @@ function draw() {
   $('sheets').innerHTML = '';
   if (!m) { $('list').innerHTML = '<p class="muted">עוד לא נקלטו קבצים.</p>'; return; }
   if (tab === 'drivers') {
-    const g = byDriver(m);
-    $('list').innerHTML = `<table><thead><tr><th>נהג</th><th>ימי עבודה</th><th>סה"כ שעות</th><th>מנוחה</th></tr></thead><tbody>${
-      Object.keys(g).sort().map(n => {
-        const hs = g[n].map(d => Calc.dayHours(d.trips));
-        return `<tr><td class="link" data-k="${esc(n)}">${esc(n)}</td><td>${hs.filter(h => h.total).length}</td><td>${Calc.fmt(hs.reduce((a, h) => a + h.total, 0))}</td><td>${Calc.fmt(hs.reduce((a, h) => a + h.rest, 0))}</td></tr>`;
-      }).join('')}</tbody></table><p class="msg muted">לחץ על שם כדי לראות את הדו"ח המלא.</p>`;
+    const names = Object.keys(store).sort();
+    $('list').innerHTML = `<table><thead><tr><th>נהג</th><th>ימי עבודה</th><th>סה"כ שעות</th><th>תיקונים ידניים</th><th>נחתם</th></tr></thead><tbody>${
+      names.map(n => { const r = driverMonth(n, m); return `<tr><td class="link" data-k="${esc(n)}">${esc(n)}</td><td>${r.filter(x => x.total).length}</td><td>${Calc.fmt(r.reduce((a, x) => a + x.total, 0))}</td><td>${r.filter(x => x.manual).length || ''}</td><td>${dmy(store[n].signed[m]) || '-'}</td></tr>`; }).join('')
+    }</tbody></table><p class="msg muted">לחץ על שם כדי לראות את הדו"ח המלא.</p>`;
   } else {
-    const g = byVehicle(m);
-    $('list').innerHTML = `<table><thead><tr><th>רכב</th><th>נסיעות</th><th>נהגים</th><th>ק"מ</th></tr></thead><tbody>${
-      Object.keys(g).sort().map(v => `<tr><td class="link" data-k="${esc(v)}">${esc(v)}</td><td>${g[v].reduce((a, d) => a + d.trips.length, 0)}</td><td>${new Set(g[v].map(d => d.driver)).size}</td><td>${odoRange(g[v]).km ?? '-'}</td></tr>`).join('')}</tbody></table><p class="msg muted">לחץ על מספר רכב כדי לראות את הכרטיס המלא.</p>`;
+    const vs = vehicleCards(m);
+    $('list').innerHTML = `<table><thead><tr><th>נהג</th><th>רכב</th><th>שבוע</th><th>נסיעות</th><th>ק"מ</th></tr></thead><tbody>${
+      vs.map((v, i) => `<tr><td class="link" data-k="${i}">${esc(v.driver)}</td><td>${esc(v.vehicle)}</td><td>${dm(v.week)} עד ${dm(Calc.addDays(v.week, 6))}</td><td>${v.rows.length}</td><td>${v.km ?? '-'}</td></tr>`).join('')
+    }</tbody></table><p class="msg muted">לחץ על שם הנהג כדי לראות את הכרטיס המלא.</p>`;
   }
   $('list').querySelectorAll('.link').forEach(td => td.onclick = () => { show([td.dataset.k]); $('sheets').scrollIntoView({ behavior: 'smooth' }); });
 }
 function show(keys) {
-  const m = $('month').value, g = tab === 'drivers' ? byDriver(m) : byVehicle(m);
-  $('sheets').innerHTML = (keys || Object.keys(g).sort()).map(k => tab === 'drivers' ? driverSheet(k, g[k], m) : vehicleSheet(k, g[k], m)).join('');
+  const m = $('month').value;
+  if (tab === 'drivers') $('sheets').innerHTML = (keys || Object.keys(store).sort()).map(n => driverSheet(n, m)).join('');
+  else { const vs = vehicleCards(m); $('sheets').innerHTML = (keys ? keys.map(i => vs[i]) : vs).map(vehicleSheet).join(''); }
 }
 
 $('month').onchange = draw;
@@ -190,17 +194,17 @@ $('csv').onclick = () => {
   const m = $('month').value; if (!m) return;
   const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
   const rows = tab === 'drivers'
-    ? [['נהג', 'תאריך', 'התחלה1', 'סיום1', 'התחלה2', 'סיום2', 'התחלה3', 'סיום3', 'מנוחה', 'סה"כ']].concat(
-        monthDays(m).map(d => { const h = Calc.dayHours(d.trips); const b = [0, 1, 2].flatMap(k => h.blocks[k] ? [Calc.fmt(h.blocks[k].s % 1440), Calc.fmt(h.blocks[k].e % 1440)] : ['', '']);
-          return [d.driver, dm(d.date), ...b, Calc.fmt(h.rest), Calc.fmt(h.total)]; }).sort((a, b) => a[0].localeCompare(b[0])))
-    : [['רכב', 'תאריך', 'שעת יציאה', 'מסלול', 'שעת סיום', 'נהג', 'מונה התחלה', 'מונה סיום', 'תדלוק/תיקונים']].concat(
-        monthDays(m).flatMap(d => (d.trips.length ? d.trips : [{}]).map((t, i) => [d.vehicle, dm(d.date), t.dep, t.route, t.end, d.driver, i ? '' : d.odoStart, i ? '' : d.odoEnd, i ? '' : d.fuel])).sort((a, b) => String(a[0]).localeCompare(String(b[0]))));
+    ? [['נהג', 'תאריך', 'התחלה', 'סיום', 'התחלה', 'סיום', 'התחלה', 'סיום', 'מנוחה', 'סה"כ']].concat(
+        Object.keys(store).sort().flatMap(n => driverMonth(n, m).filter(r => r.total).map(r => [n, dmy(r.date), ...r.p, r.rest, Calc.fmt(r.total)])))
+    : [['נהג', 'מכונית מס.', 'שבוע', 'תאריך', 'שעת יציאה', 'מסלול נסיעה', 'שעת סיום', 'מונה התחלה', 'מונה סיום']].concat(
+        vehicleCards(m).flatMap(v => v.rows.map((r, i) => [v.driver, v.vehicle, dmy(v.week), dmy(r.date), r.dep, r.route, r.end, i ? '' : v.odoStart, i ? '' : v.odoEnd])));
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['﻿' + rows.map(r => r.map(q).join(',')).join('\r\n')], { type: 'text/csv' }));
-  a.download = `${tab === 'drivers' ? 'שעות_נהגים' : 'כרטיסי_רכב'}_${m}.csv`; a.click();
+  a.download = `${tab === 'drivers' ? 'דוח_שעות_לנהג' : 'כרטיסי_עבודה'}_${m}.csv`; a.click();
 };
 
 fillMonths(); draw();
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
 </script>
 </body>
 </html>

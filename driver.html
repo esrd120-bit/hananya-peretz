@@ -3,12 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>הסעות פרץ חנניה - יומן נהג</title>
+<title>הסעות פרץ חנניה - נהג</title>
 <link rel="stylesheet" href="style.css">
+<style>
+  main { padding: 8px; }
+  .card-tbl { min-width: 560px; }
+  .card-tbl td.route input { text-align: right; }
+  .hrs-tbl { min-width: 720px; }
+  .hrs-tbl td input { font-size: .9em; padding: 6px 1px; }
+</style>
 </head>
 <body>
 <header>
-  <div><h1>הסעות פרץ חנניה</h1><small>יומן עבודה לנהג</small></div>
+  <div><h1>הסעות פרץ חנניה</h1><small>טל. 04-6523419</small></div>
   <button id="who" type="button"></button>
 </header>
 <main>
@@ -16,122 +23,194 @@
     <h2>היכרות ראשונה</h2>
     <label for="dname">שם מלא של הנהג</label>
     <input id="dname" autocomplete="name">
-    <p class="msg muted">השם יופיע בכל הדו"חות. ממלאים אותו פעם אחת בלבד.</p>
+    <p class="msg muted">השם ישמש כחתימת הנהג בטפסים. ממלאים פעם אחת בלבד.</p>
     <button class="primary big" id="saveName" type="button">שמור</button>
   </section>
 
   <div id="app" hidden>
-    <section class="card">
-      <div class="row">
-        <div><label for="date">תאריך</label><input type="date" id="date"></div>
-        <div><label for="vehicle">מס' רכב</label><input id="vehicle" inputmode="numeric" placeholder="12-345-67"></div>
+    <div class="tabs">
+      <button type="button" id="tCard">כרטיס עבודה שבועי</button>
+      <button type="button" id="tHrs">דו"ח שעות לנהג</button>
+    </div>
+
+    <!-- ===== weekly work card ===== -->
+    <section id="vCard">
+      <div class="paper">
+        <div class="ph">
+          <div>
+            <h2>כרטיס עבודה שבועי</h2>
+            <div class="line"><b>למכונית מס.</b><input id="vehicle" inputmode="numeric" placeholder="12-345-67"></div>
+            <div class="line"><b>שבוע</b><input type="date" id="week"><span id="weekTxt" class="muted"></span></div>
+            <div class="line"><b>מונה התחלה</b><input id="odoStart" type="number" inputmode="numeric"></div>
+          </div>
+          <div class="box"><b>תידלוק/תיקונים</b><textarea id="fuel" rows="3"></textarea></div>
+        </div>
+        <div id="rows"></div>
+        <div class="line" style="margin-top:12px"><b>מונה סיום</b><input id="odoEnd" type="number" inputmode="numeric"></div>
+        <p class="msg err" id="odoMsg"></p>
       </div>
+      <p class="msg muted">💡 רכב אחר או שבוע אחר? משנים את מס' המכונית או את השבוע, ונפתח כרטיס חדש. הכרטיסים הקודמים שמורים.</p>
     </section>
 
-    <section class="card">
-      <h2>מונה</h2>
-      <div class="row">
-        <div><label for="odoStart">מונה התחלה</label><input id="odoStart" type="number" inputmode="numeric"></div>
-        <div><label for="odoEnd">מונה סיום</label><input id="odoEnd" type="number" inputmode="numeric"></div>
+    <!-- ===== monthly hours report ===== -->
+    <section id="vHrs" hidden>
+      <div class="paper">
+        <div class="ph">
+          <h2>דו"ח שעות לנהג</h2>
+          <div>
+            <div class="line"><b>שם:</b><span id="hName"></span></div>
+            <div class="line"><b>חודש+שנה:</b><input type="month" id="month"></div>
+          </div>
+        </div>
+        <div class="scroll">
+          <table class="grid hrs-tbl">
+            <thead><tr><th></th><th>תאריך</th><th>התחלה</th><th>סיום</th><th>התחלה</th><th>סיום</th><th>התחלה</th><th>סיום</th><th>מנוחה</th><th>סה"כ</th></tr></thead>
+            <tbody id="hRows"></tbody>
+            <tfoot><tr><td colspan="9">סה"כ חודשי</td><td id="hTotal"></td></tr></tfoot>
+          </table>
+        </div>
+        <div class="line" style="margin-top:12px;justify-content:space-between;flex-wrap:wrap">
+          <span><b>תאריך חתימה:</b> <span id="hSignDate">-</span></span>
+          <span><b>חתימת נהג:</b> <span id="hSign" class="sig" style="font-family:'Segoe Script',cursive;color:var(--c-accent)"></span></span>
+        </div>
       </div>
-      <p class="msg" id="odoMsg"></p>
+      <p class="msg muted">💡 הדו"ח מתמלא לבד מכרטיס העבודה. אפשר לתקן כל משבצת ביד. שורה שתוקנה ביד נצבעת בצהוב. <button type="button" class="x" id="resetHrs">החזר הכל לחישוב אוטומטי</button></p>
     </section>
 
-    <section class="card">
-      <h2>נסיעות</h2>
-      <div id="trips"></div>
-      <button class="ghost" id="addTrip" type="button">+ הוסף נסיעה</button>
-    </section>
-
-    <section class="card">
-      <h2>תדלוק / תיקונים</h2>
-      <textarea id="fuel" rows="2" placeholder="לדוגמה: תדלוק 60 ליטר, פנצ'ר בגלגל ימני"></textarea>
-    </section>
-
-    <section class="card">
-      <h2>סיכום היום</h2>
-      <div class="sum">
-        <div><span class="muted">שעות עבודה</span><b id="sTotal">00:00</b></div>
-        <div><span class="muted">מנוחה</span><b id="sRest">00:00</b></div>
-        <div><span class="muted">ק"מ</span><b id="sKm">-</b></div>
-      </div>
-      <p class="msg muted">נשמר אוטומטית בטלפון.</p>
-    </section>
-
-    <button class="primary big" id="send" type="button">📤 שלח למשרד בוואטסאפ</button>
+    <button class="primary big" id="send" type="button">📤 חתום ושלח למשרד בוואטסאפ</button>
     <p class="msg" id="sendMsg"></p>
-    <p class="msg muted">נשלח קובץ עם כל הימים של החודש. אפשר לשלוח כמה פעמים שרוצים, המשרד תמיד מקבל את הגרסה האחרונה.</p>
+    <p class="msg muted">נשלחים כל הכרטיסים ודו"ח השעות של החודש. אפשר לשלוח כמה פעמים שרוצים, והמשרד תמיד מקבל את הגרסה האחרונה.</p>
   </div>
 </main>
 
-<template id="tripTpl">
-  <div class="trip">
-    <div><label>שעת יציאה</label><input type="time" data-k="dep"></div>
-    <div><label>שעת סיום</label><input type="time" data-k="end"></div>
-    <button type="button" class="danger" aria-label="מחק נסיעה">✕</button>
-    <div class="route"><label>מסלול נסיעה</label><input data-k="route" placeholder="מאיפה לאן"></div>
-  </div>
-</template>
-
 <script src="calc.js"></script>
 <script>
-const KEY = 'hananya-driver-v1';
+const KEY = 'hananya-driver-v2';
 const $ = id => document.getElementById(id);
-let db = JSON.parse(localStorage.getItem(KEY) || '{"driver":"","lastVehicle":"","days":{}}');
+let db = JSON.parse(localStorage.getItem(KEY) || 'null') || { driver: '', lastVehicle: '', cards: {}, hours: {}, signed: {} };
 const save = () => localStorage.setItem(KEY, JSON.stringify(db));
 const today = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
 const nowHM = () => new Date().toTimeString().slice(0, 5);
+const dm = iso => iso.slice(8, 10) + '/' + iso.slice(5, 7);
+const DAYS = ['א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ש'];
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-function day() {
-  const d = $('date').value;
-  return db.days[d] ||= { date: d, vehicle: db.lastVehicle, odoStart: '', odoEnd: '', fuel: '', trips: [] };
+// ---------- weekly card ----------
+const LINES = 12;
+const cardKey = () => ($('vehicle').value.trim() || '?') + '|' + Calc.weekStart($('week').value);
+function card(create) {
+  const k = cardKey();
+  if (!db.cards[k] && create) db.cards[k] = { vehicle: $('vehicle').value.trim(), week: Calc.weekStart($('week').value), odoStart: '', odoEnd: '', fuel: '', rows: [] };
+  return db.cards[k];
 }
-
-function render() {
-  const d = day();
-  $('vehicle').value = d.vehicle; $('odoStart').value = d.odoStart; $('odoEnd').value = d.odoEnd; $('fuel').value = d.fuel;
-  const box = $('trips'); box.innerHTML = '';
-  d.trips.forEach((t, i) => {
-    const el = $('tripTpl').content.firstElementChild.cloneNode(true);
-    el.querySelectorAll('input').forEach(inp => {
-      inp.value = t[inp.dataset.k] || '';
-      inp.oninput = () => { t[inp.dataset.k] = inp.value; save(); summary(); };
+function drawCard() {
+  const ws = Calc.weekStart($('week').value);
+  $('weekTxt').textContent = `${dm(ws)} עד ${dm(Calc.addDays(ws, 6))}`;
+  const c = card(false) || { odoStart: '', odoEnd: '', fuel: '', rows: [] };
+  $('odoStart').value = c.odoStart; $('odoEnd').value = c.odoEnd; $('fuel').value = c.fuel;
+  const opts = '<option value=""></option>' + [0, 1, 2, 3, 4, 5, 6].map(i => { const d = Calc.addDays(ws, i); return `<option value="${d}">${DAYS[i]}' ${dm(d)}</option>`; }).join('');
+  // like the paper: 12 lines per card; when all are used a continuation card opens below
+  const pages = Math.floor(c.rows.length / LINES) + 1;
+  let html = '';
+  for (let p = 0; p < pages; p++) {
+    html += `${pages > 1 ? `<p style="margin:12px 0 4px"><b>${p ? 'כרטיס המשך ' + (p + 1) : 'כרטיס 1'}</b></p>` : ''}<div class="scroll"><table class="grid card-tbl">
+      <thead><tr><th style="width:96px">תאריך</th><th style="width:84px">שעת יציאה</th><th>מסלול נסיעה</th><th style="width:84px">שעת סיום</th><th style="width:96px">נהג</th><th style="width:30px"></th></tr></thead><tbody>`;
+    for (let i = p * LINES; i < (p + 1) * LINES; i++) {
+      const r = c.rows[i] || {};
+      html += `<tr data-i="${i}"${c.rows[i] ? ` data-r="${i}"` : ''}><td><select data-k="date">${opts}</select></td>
+        <td><input type="time" data-k="dep" value="${esc(r.dep)}" required></td>
+        <td class="route"><input data-k="route" value="${esc(r.route)}"></td>
+        <td><input type="time" data-k="end" value="${esc(r.end)}" required></td>
+        <td class="sig">${r.dep && r.end && r.route ? esc(db.driver) : ''}</td>
+        <td>${c.rows[i] ? '<button type="button" class="x" aria-label="מחק שורה">✕</button>' : ''}</td></tr>`;
+    }
+    html += '</tbody></table></div>';
+  }
+  $('rows').innerHTML = html;
+  $('rows').querySelectorAll('tr[data-i]').forEach(tr => {
+    const i = +tr.dataset.i;
+    tr.querySelector('select').value = c.rows[i] ? c.rows[i].date : '';
+    tr.querySelectorAll('[data-k]').forEach(inp => {
+      inp.oninput = () => {
+        const cc = card(false);
+        let r = cc && tr.dataset.r !== undefined ? cc.rows[+tr.dataset.r] : rowFor(tr);
+        if (!r) return;
+        r[inp.dataset.k] = inp.value; save();
+        tr.querySelector('.sig').textContent = r.dep && r.end && r.route ? db.driver : '';
+      };
+      // a newly used line may fill the card: redraw to add the continuation card / delete button
+      inp.onchange = () => { inp.oninput(); if (!tr.querySelector('.x') && tr.dataset.r !== undefined) drawCard(); };
     });
-    el.querySelector('button').onclick = () => { if (confirm('למחוק את הנסיעה?')) { d.trips.splice(i, 1); save(); render(); } };
-    box.append(el);
+    const x = tr.querySelector('.x');
+    if (x) x.onclick = () => { if (confirm('למחוק את השורה?')) { c.rows.splice(i, 1); save(); drawCard(); } };
   });
-  summary();
+  odoCheck();
 }
-
-function summary() {
-  const d = day(), h = Calc.dayHours(d.trips);
-  $('sTotal').textContent = Calc.fmt(h.total); $('sRest').textContent = Calc.fmt(h.rest);
-  const km = d.odoEnd !== '' && d.odoStart !== '' ? d.odoEnd - d.odoStart : null;
-  $('sKm').textContent = km === null ? '-' : km;
-  $('odoMsg').textContent = km !== null && km < 0 ? 'מונה הסיום קטן ממונה ההתחלה, כדאי לבדוק' : '';
-  $('odoMsg').className = 'msg err';
+// first typing on an empty line creates a row (at the end, so rows stay in order)
+function rowFor(tr) {
+  if (!$('vehicle').value.trim()) { alert('קודם ממלאים מס\' מכונית'); $('vehicle').focus(); return null; }
+  const c = card(true), last = c.rows[c.rows.length - 1], t = today();
+  const r = { date: tr.querySelector('select').value || (last ? last.date : (Calc.weekStart(t) === c.week ? t : c.week)), dep: '', route: '', end: '' };
+  c.rows.push(r); tr.dataset.r = c.rows.length - 1;
+  tr.querySelector('select').value = r.date;
+  return r;
 }
+function odoCheck() {
+  const s = $('odoStart').value, e = $('odoEnd').value;
+  $('odoMsg').textContent = s && e && +e < +s ? 'מונה הסיום קטן ממונה ההתחלה, כדאי לבדוק' : '';
+}
+['odoStart', 'odoEnd', 'fuel'].forEach(k => $(k).oninput = () => { card(true)[k] = $(k).value; save(); odoCheck(); });
+$('vehicle').onchange = () => { db.lastVehicle = $('vehicle').value.trim(); save(); drawCard(); };
+$('week').onchange = drawCard;
 
-['vehicle', 'odoStart', 'odoEnd', 'fuel'].forEach(k => $(k).oninput = () => {
-  const d = day(); d[k] = $(k).value;
-  if (k === 'vehicle') db.lastVehicle = d.vehicle;
-  save(); summary();
-});
-$('date').onchange = render;
-$('addTrip').onclick = () => {
-  const d = day(), last = d.trips[d.trips.length - 1];
-  d.trips.push({ dep: last && last.end ? last.end : nowHM(), end: '', route: '' });
-  save(); render();
-  $('trips').lastElementChild.querySelector('[data-k=route]').focus();
+// ---------- hours report ----------
+function drawHrs() {
+  const m = $('month').value; $('hName').textContent = db.driver; $('hSign').textContent = db.signed[m] ? db.driver : '';
+  $('hSignDate').textContent = db.signed[m] ? dm(db.signed[m]) + '/' + db.signed[m].slice(0, 4) : '-';
+  const n = new Date(+m.slice(0, 4), +m.slice(5, 7), 0).getDate();
+  let html = '', tot = 0;
+  for (let i = 1; i <= n; i++) {
+    const date = `${m}-${String(i).padStart(2, '0')}`, h = Calc.hoursRow(db.cards, db.hours, date);
+    tot += h.total;
+    html += `<tr data-d="${date}" class="${h.manual ? 'manual' : ''}"><td class="num">${i}</td><td>${h.total ? dm(date) : ''}</td>` +
+      h.p.map((v, k) => `<td><input type="time" data-k="${k}" value="${v}" required></td>`).join('') +
+      `<td><input type="time" data-k="rest" value="${h.rest}" required></td><td>${h.total ? Calc.fmt(h.total) : ''}</td></tr>`;
+  }
+  $('hRows').innerHTML = html; $('hTotal').textContent = Calc.fmt(tot);
+  $('hRows').querySelectorAll('input').forEach(inp => inp.onchange = () => {
+    const tr = inp.closest('tr'), d = tr.dataset.d;
+    const vals = [...tr.querySelectorAll('input')].map(x => x.value);
+    db.hours[d] = { p: vals.slice(0, 6), rest: vals[6] };
+    save(); drawHrs();
+  });
+}
+$('month').onchange = drawHrs;
+$('resetHrs').onclick = () => {
+  const m = $('month').value;
+  if (!confirm('לבטל את כל התיקונים הידניים בחודש הזה ולחשב שוב מהכרטיס?')) return;
+  for (const d of Object.keys(db.hours)) if (d.startsWith(m)) delete db.hours[d];
+  save(); drawHrs();
 };
 
+// ---------- tabs ----------
+function tab(t) {
+  $('vCard').hidden = t !== 'card'; $('vHrs').hidden = t !== 'hrs';
+  $('tCard').classList.toggle('on', t === 'card'); $('tHrs').classList.toggle('on', t === 'hrs');
+  if (t === 'hrs') drawHrs(); else drawCard();
+}
+$('tCard').onclick = () => tab('card'); $('tHrs').onclick = () => tab('hrs');
+
+// ---------- send ----------
 $('send').onclick = async () => {
-  const month = $('date').value.slice(0, 7);
-  const days = Object.values(db.days).filter(d => d.date.startsWith(month) && (d.trips.length || d.odoStart || d.fuel));
-  if (!days.length) { msg('אין נתונים לשלוח בחודש הזה', 'err'); return; }
-  const data = { app: 'hananya-driver', v: 1, driver: db.driver, month, sentAt: new Date().toISOString(), days };
-  const name = `נהג_${db.driver.replace(/\s+/g, '_')}_${month}.json`;
+  const m = $('vHrs').hidden ? $('week').value.slice(0, 7) : $('month').value;
+  const cards = Object.values(db.cards).filter(c => Calc.weekInMonth(c.week, m));
+  if (!cards.some(c => c.rows.length)) { msg('אין נסיעות בחודש הזה', 'err'); return; }
+  db.signed[m] = today(); save();
+  const hours = Object.fromEntries(Object.entries(db.hours).filter(([d]) => d.startsWith(m)));
+  const data = { app: 'hananya-driver', v: 2, driver: db.driver, month: m, signed: db.signed[m], sentAt: new Date().toISOString(), cards, hours };
+  const name = `נהג_${db.driver.replace(/\s+/g, '_')}_${m}.json`;
   const file = new File([JSON.stringify(data)], name, { type: 'application/json' });
+  if (!$('vHrs').hidden) drawHrs();
   try {
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       await navigator.share({ files: [file], title: name });
@@ -144,16 +223,20 @@ $('send').onclick = async () => {
 };
 const msg = (t, c) => { $('sendMsg').textContent = t; $('sendMsg').className = 'msg ' + c; };
 
+// ---------- start ----------
 function start() {
   const has = !!db.driver;
   $('setup').hidden = has; $('app').hidden = !has;
-  $('who').textContent = has ? '👤 ' + db.driver : '';
-  $('who').hidden = !has;
-  if (has) { $('date').value ||= today(); render(); }
+  $('who').textContent = has ? '👤 ' + db.driver : ''; $('who').hidden = !has;
+  if (!has) return;
+  $('week').value ||= today(); $('month').value ||= today().slice(0, 7);
+  if (!$('vehicle').value) $('vehicle').value = db.lastVehicle;
+  tab('card');
 }
 $('saveName').onclick = () => { const n = $('dname').value.trim(); if (!n) return; db.driver = n; save(); start(); };
 $('who').onclick = () => { const n = prompt('שם הנהג', db.driver); if (n && n.trim()) { db.driver = n.trim(); save(); start(); } };
 start();
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
 </script>
 </body>
 </html>

@@ -45,3 +45,31 @@ table { width: 100%; border-collapse: collapse; font-size: .9em; }
 th, td { border: 1px solid var(--c-line); padding: 6px; text-align: center; }
 th { background: var(--c-bg); }
 .muted { color: var(--c-muted); }
+
+/* paper-form look */
+.tabs { display: flex; gap: 6px; margin-bottom: var(--gap); }
+.tabs button { flex: 1; }
+.tabs button.on { background: var(--c-ink); color: #fff; }
+.paper { background: #fff; border: 2px solid var(--c-ink); border-radius: 4px; padding: var(--gap); margin-bottom: var(--gap); }
+.paper .ph { display: flex; justify-content: space-between; gap: var(--gap); flex-wrap: wrap; align-items: start; margin-bottom: var(--gap); }
+.paper .ph h2 { margin: 0; font-size: 1.15em; }
+.line { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
+.line b { white-space: nowrap; }
+.line input, .line select { border: 0; border-bottom: 1.5px solid var(--c-ink); border-radius: 0; padding: 4px; }
+.scroll { overflow-x: auto; }
+.grid { border-collapse: collapse; width: 100%; }
+.grid th, .grid td { border: 1.5px solid var(--c-ink); padding: 0; height: 40px; }
+.grid th { background: #fff; font-weight: 700; padding: 4px; }
+.grid td input, .grid td select { border: 0; border-radius: 0; padding: 6px 4px; height: 100%; text-align: center; background: transparent; font-size: .95em; }
+.grid td.num { width: 28px; font-weight: 700; }
+.grid td.sig { font-family: "Segoe Script", cursive; color: var(--c-accent); font-size: .85em; padding: 0 4px; }
+.grid tr.manual td { background: #fff8e1; }
+.grid tfoot td { font-weight: 700; padding: 6px; }
+.box { border: 1.5px solid var(--c-ink); min-width: 200px; flex: 1; }
+.box b { display: block; text-align: center; border-bottom: 1.5px solid var(--c-ink); padding: 4px; }
+.box textarea { border: 0; border-radius: 0; }
+.x { background: transparent; color: var(--c-warn); padding: 4px 8px; }
+.grid input[type=time]::-webkit-calendar-picker-indicator { background: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 10 6%27%3E%3Cpath d=%27M0 0h10L5 6z%27 fill=%27%231b2430%27/%3E%3C/svg%3E") center/8px no-repeat; width: 10px; height: 10px; margin: 0; padding: 0; cursor: pointer; }
+.grid input[type=time] { padding-inline: 2px; }
+.grid input[type=time]:invalid, .grid input[type=time]:placeholder-shown { color: transparent; }
+.grid input[type=time]:focus { color: var(--c-ink); }
